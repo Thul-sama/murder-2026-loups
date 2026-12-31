@@ -1,1 +1,16 @@
-{ "argentDepart": 0, "cartes": [] }
+{
+ "billets": {
+  "25": 4,
+  "50": 4
+ },
+ "cartes": [
+  "Tu peux annuler n’importe quel pouvoir.",
+  "Votre cible doit boire un liquide (non dangereux) que vous préparez devant elle.",
+  "Votre cible doit jouer au pierre-feuille-ciseau contre vous. Le perdant donne au moins 25 pièces au gagnant.",
+  "Votre cible perd l’usage de sa main principale jusqu’à ce qu’elle vous donne 50 pièces (au moins).",
+  "Vous pouvez piocher une carte pouvoir face cachée dans la main de votre cible.",
+  "Votre cible doit vous révéler l’un de ses objectifs avant le meurtre.",
+  "Votre cible doit vous révéler un secret sur un autre personnage.",
+  "Choisissez une cible. Si elle a plus d’argent, elle vous donne 50 pièces. Dans le cas contraire, vous lui donnez 25 pièces."
+ ]
+}

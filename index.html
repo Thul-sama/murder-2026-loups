@@ -12,7 +12,10 @@ input,button{font:inherit;padding:11px;border-radius:8px;border:1px solid #8a6a5
 button{background:#a31515;color:#fff;border:0;cursor:pointer}button.alt{background:#6d5444}
 .obj{display:flex;gap:12px;cursor:pointer}.obj input{width:24px;height:24px;flex:none;margin:2px 0}
 .obj.done{opacity:.55}.pts{color:#a31515;font-weight:bold;white-space:nowrap}
-.res.used{filter:grayscale(1);opacity:.45}.money{font-size:2.4rem;text-align:center}.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.pow{border:3px solid #c9a227;text-align:center}.pow p{font-weight:bold;font-size:1.1rem}.pow.used{filter:grayscale(1);opacity:.45}
+.bill{background:#8bb273;text-align:center}.val{font-size:2.6rem;font-weight:bold;color:#2f5520}
+.backs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.back{aspect-ratio:2/3;background:#211a18;border:4px solid #e8b93c;color:#e8b93c;font-size:2.5rem}
+select{font:inherit;width:100%;padding:11px;border-radius:8px}button:disabled{opacity:.4}.money{font-size:2.4rem;text-align:center}.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#1a0d08}
 nav button{flex:1;border-radius:0;background:none;color:#d8c3ae;padding:16px 2px;font-size:.9rem}nav button.on{background:#a31515;color:#fff}
 #zoom{position:fixed;inset:0;background:#000e;overflow:auto;display:none;z-index:9}#zoom img{width:240%;max-width:1600px;margin:0;border-radius:0;cursor:zoom-out}
@@ -32,6 +35,11 @@ async function login(c){const k=await key(c);for(const e of INDEX.index){let n;t
  A=await file("a"+n,k);id=n;code=c;store.set("code",c);const w=store.get("mot-"+id);if(w)await unlock(w);return true}return false}
 async function unlock(w){try{B=await file("b"+id,await key(code+"|"+w));store.set("mot-"+id,w);return true}catch{return false}}
 const state=()=>store.get("etat-"+id,{obj:{},used:{},argent:null});
+let draw=null,msg="";
+const bills=s=>s.bills??{...RES.billets};
+const hand=s=>s.hand??{n:RES.cartes.map(()=>1),u:RES.cartes.map(()=>0)};
+const money=(v,d)=>save(s=>{const n=bills(s);n[v]=Math.max(0,n[v]+d);s.bills=n});
+const cards=f=>save(s=>{const h=hand(s);f(h);s.hand=h});
 const save=f=>{const s=state();f(s);store.set("etat-"+id,s);render()};
 const imgs=a=>a.map(s=>`<img src="${s}" alt="page du livret">`).join("");
 const lock=()=>`<div class="card"><h2>Top secret</h2><p>À ouvrir seulement quand Maxwell lance l'enquête. Il vous donnera le mot.</p>
@@ -45,27 +53,35 @@ function views(){const s=state();
   `<details class="card"><summary>Voir la page d'origine</summary><img src="${A.orig}" alt=""></details>`+
   (B?`<div class="card"><h2>Après le meurtre</h2></div>`+B.apres.map(t=>`<div class="card">${esc(t)}</div>`).join("")+`<img src="${B.orig}" alt="">`+
    (B.preuves.length?`<div class="card"><h2>Votre preuve</h2></div>`+imgs(B.preuves):""):lock())}
- if(tab==="res"){const m=s.argent??RES.argentDepart;
-  return `<div class="card"><h2>Argent</h2><div class="money">${m} $</div><div class="row">${[-25,-5,-1,1,5,25].map(d=>`<button class="${d<0?"alt":""}" data-m="${d}">${d>0?"+":""}${d}</button>`).join("")}</div></div>`+
-  (RES.cartes.length?RES.cartes.map((c,i)=>`<div class="card res ${s.used[i]?"used":""}"><h2>${esc(c.nom)}</h2>${c.image?`<img src="${esc(c.image)}" alt="">`:""}<p>${esc(c.texte||"")}</p>
-  <div class="row"><button data-c="${i}" class="${s.used[i]?"alt":""}">${s.used[i]?"Utilisée · annuler":"Utiliser"}</button></div></div>`).join(""):`<div class="card">Les cartes arrivent bientôt.</div>`)}
+ if(tab==="arg"){const n=bills(s);return `<div class="card"><h2>Ma fortune</h2><div class="money">${25*n[25]+50*n[50]} $</div></div>`+[25,50].map(v=>`<div class="card bill"><div class="val">${v} $</div><p>× ${n[v]}</p><div class="row"><button class="alt" data-give="${v}" ${n[v]?"":"disabled"}>Je donne 1</button><button data-get="${v}">Je reçois 1</button></div></div>`).join("")}
+ if(tab==="pow"){const h=hand(s);
+  if(draw)return `<div class="card"><h2>Pioche face cachée</h2><p>Passez le téléphone à la personne qui pioche.</p></div><div class="backs">${draw.map(i=>`<button class="back" data-draw="${i}">?</button>`).join("")}</div><div class="row"><button class="alt" id="nodraw">Annuler</button></div>`;
+  return (msg?`<div class="card"><b>${esc(msg)}</b></div>`:"")+RES.cartes.map((t,i)=>{const n=h.n[i],u=h.u[i];if(!n&&!u)return"";return `<div class="card pow ${n?"":"used"}"><p>${esc(t)}</p><small>Disponible : ${n}${u?" · utilisée : "+u:""}</small><div class="row">${n?`<button data-use="${i}">Utiliser</button>`:""}${u?`<button class="alt" data-undo="${i}">Annuler l'utilisation</button>`:""}</div></div>`}).join("")+
+  `<div class="card"><h2>Échanges</h2><button style="width:100%" id="draw">On me pioche une carte</button><p>Vous avez reçu une carte ? Ajoutez-la :</p><select id="add"><option value="">Choisir la carte reçue…</option>${RES.cartes.map((t,i)=>`<option value="${i}">${esc(t)}</option>`).join("")}</select></div>`}
  const d=A.mj;return `<div class="card"><h2>Maître du jeu</h2><p>Mot à annoncer au lancement de l'enquête : <b>${esc(d.mot)}</b></p><p><a href="https://youtu.be/SaUFR_cox-Y" target="_blank">Audio introduction</a><br><a href="https://youtu.be/ulva4zjv-0w" target="_blank">Audio investigation</a></p></div>
  <div class="card"><h2>1. Introduction</h2><img src="${d.images[0]}" alt=""></div><div class="card"><h2>2. Investigation</h2><img src="${d.images[1]}" alt=""><img src="${d.preuveA}" alt="Preuve A"></div>
  ${B?`<div class="card"><h2>3. Résumé des preuves</h2><img src="${B.discours}" alt=""><p>La solution est à lire dans le PDF du kit.</p></div>`:""}`}
 function render(){const n=$("#nav");
  if(!A){n.hidden=true;$("#app").innerHTML=`<h1 style="color:#f0d9b5;margin-top:18vh">Meurtre à Minuit</h1><form class="card" id="f"><p style="text-align:center">Votre code secret</p><input id="code" autocomplete="off" autocapitalize="characters" maxlength="6" required><button style="width:100%">Entrer</button><p class="err" id="err"></p></form>`;
   $("#f").onsubmit=async e=>{e.preventDefault();$("#err").textContent="Vérification…";try{if(await login($("#code").value.trim().toUpperCase()))render();else $("#err").textContent="Code inconnu."}catch{$("#err").textContent="Problème de réseau, réessayez."}};return}
- const t=[["moi","Moi"],["obj","Objectifs"],["res","Ressources"]];if(A.mj)t.push(["mj","MJ"]);
+ const t=[["moi","Moi"],["obj","Objectifs"],["arg","Argent"],["pow","Pouvoirs"]];if(A.mj)t.push(["mj","MJ"]);
  n.hidden=false;n.innerHTML=t.map(([k,l])=>`<button data-t="${k}" class="${k===tab?"on":""}">${l}</button>`).join("");$("#app").innerHTML=views()}
 document.addEventListener("click",async e=>{const t=e.target,d=t.dataset;
  if(t.closest("#zoom")){$("#zoom").style.display="none";return}
  if(t.tagName==="IMG"){$("#zoom img").src=t.src;$("#zoom").style.display="block";$("#zoom").scrollTo(0,0);return}
- if(d.t){tab=d.t;render();scrollTo(0,0)}
- if(d.m)save(s=>s.argent=(s.argent??RES.argentDepart)+ +d.m);
- if(d.c!==undefined)save(s=>s.used[d.c]=!s.used[d.c]);
+ if(d.t){tab=d.t;draw=null;msg="";render();scrollTo(0,0)}
+ const b=t.closest("button")?.dataset||{};
+ if(b.give)money(b.give,-1);
+ if(b.get)money(b.get,1);
+ if(b.use!==undefined){msg="";cards(h=>{h.n[b.use]--;h.u[b.use]++})}
+ if(b.undo!==undefined){msg="";cards(h=>{h.u[b.undo]--;h.n[b.undo]++})}
+ if(t.id==="draw"){const l=hand(state()).n.flatMap((n,i)=>Array(n).fill(i));if(!l.length){msg="Vous n'avez plus de carte à piocher.";render()}else{draw=l.map(i=>[Math.random(),i]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);msg="";render()}}
+ if(t.id==="nodraw"){draw=null;render()}
+ if(b.draw!==undefined){const i=+b.draw;draw=null;msg="Carte piochée (retirée de ce téléphone, à ajouter sur le vôtre) : "+RES.cartes[i];cards(h=>h.n[i]--);scrollTo(0,0)}
  if(t.id==="out"){store.del("code");store.del("mot-"+id);A=B=null;tab="moi";render()}
  if(t.id==="ok2"){$("#err").textContent="Vérification…";if(await unlock($("#mot").value.trim().toUpperCase()))render();else $("#err").textContent="Ce mot ne fonctionne pas."}});
-document.addEventListener("change",e=>{const o=e.target.dataset.o;if(o!==undefined)save(s=>s.obj[o]=e.target.checked)});
+document.addEventListener("change",e=>{if(e.target.id==="add"&&e.target.value!==""){const i=+e.target.value;msg="Carte ajoutée.";cards(h=>h.n[i]++);scrollTo(0,0)}
+const o=e.target.dataset.o;if(o!==undefined)save(s=>s.obj[o]=e.target.checked)});
 (async()=>{try{[INDEX,RES]=await Promise.all(["data/index.json","ressources.json"].map(u=>fetch(u,{cache:"no-cache"}).then(r=>r.json())));
  const c=store.get("code");if(c)await login(c);render()}catch{$("#app").innerHTML='<div class="card">Chargement impossible. Vérifiez le réseau puis rechargez la page.</div>'}})();
 </script></body></html>
