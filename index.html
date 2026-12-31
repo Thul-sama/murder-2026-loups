@@ -79,8 +79,8 @@ document.addEventListener("click",async e=>{const t=e.target,d=t.dataset;
  if(t.tagName==="IMG"){$("#zoom img").src=t.src;$("#zoom").style.display="block";$("#zoom").scrollTo(0,0);return}
  if(d.t){tab=d.t;draw=null;msg="";render();scrollTo(0,0)}
  const b=t.closest("button")?.dataset||{};
- if(b.give)money(b.give,-1);
- if(b.get)money(b.get,1);
+ if(b.give||b.get){const v=b.give||b.get,sens=b.give?-1:1;
+  popup("Argent",(sens<0?"- ":"+ ")+v+" $","Je suis sûr d’avoir "+(sens<0?"perdu ":"reçu ")+v+" $ ?",[["Non",null,"alt"],["Oui",()=>money(v,sens)]])}
  if(b.use!==undefined){msg="";cards(h=>{h.n[b.use]--;h.u[b.use]++})}
  if(b.undo!==undefined){msg="";cards(h=>{h.u[b.undo]--;h.n[b.undo]++})}
  if(t.id==="draw"){const l=hand(state()).n.flatMap((n,i)=>Array(n).fill(i));if(!l.length){msg="Vous n'avez plus de carte à piocher.";render()}else{draw=l.map(i=>[Math.random(),i]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);msg="";render()}}
