@@ -19,8 +19,12 @@ select{font:inherit;width:100%;padding:11px;border-radius:8px}button:disabled{op
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#1a0d08}
 nav button{flex:1;border-radius:0;background:none;color:#d8c3ae;padding:16px 2px;font-size:.9rem}nav button.on{background:#a31515;color:#fff}
 #zoom{position:fixed;inset:0;background:#000e;overflow:auto;display:none;z-index:9}#zoom img{width:240%;max-width:1600px;margin:0;border-radius:0;cursor:zoom-out}
+#pop{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;padding:18px;z-index:10}
+.box{background:#f6f3ee;border-radius:14px;padding:18px;max-width:420px;width:100%;text-align:center;max-height:100%;overflow:auto}
+.flip{border:3px solid #c9a227;border-radius:12px;padding:16px;font-size:1.15rem;font-weight:bold;animation:flip .6s ease-out}
+@keyframes flip{from{transform:rotateY(90deg)}to{transform:rotateY(0)}}
 p.err{color:#a31515;text-align:center;min-height:1.4em}
-</style></head><body><main id="app"></main><nav id="nav" hidden></nav><div id="zoom"><img alt=""></div>
+</style></head><body><main id="app"></main><nav id="nav" hidden></nav><div id="pop"><div class="box"><div class="flip"><small id="ptitle"></small><p id="pcard"></p></div><p id="ptext"></p><div class="row" id="pbtns"></div></div></div><div id="zoom"><img alt=""></div>
 <script>
 const $=s=>document.querySelector(s),enc=new TextEncoder,dec=new TextDecoder;
 const hex=h=>Uint8Array.from(h.match(/../g),x=>parseInt(x,16));
@@ -40,6 +44,9 @@ const bills=s=>s.bills??{...RES.billets};
 const hand=s=>s.hand??{n:RES.cartes.map(()=>1),u:RES.cartes.map(()=>0)};
 const money=(v,d)=>save(s=>{const n=bills(s);n[v]=Math.max(0,n[v]+d);s.bills=n});
 const cards=f=>save(s=>{const h=hand(s);f(h);s.hand=h});
+function popup(title,card,text,btns){$("#ptitle").textContent=title;$("#pcard").textContent=card;$("#ptext").textContent=text;const z=$("#pbtns");z.innerHTML="";
+ for(const [label,fn,cls] of btns){const b=document.createElement("button");b.textContent=label;b.className=cls||"";b.onclick=e=>{e.stopPropagation();$("#pop").style.display="none";fn&&fn()};z.append(b)}
+ const f=$("#pop .flip");f.style.animation="none";f.offsetWidth;f.style.animation="";$("#pop").style.display="flex"}
 const save=f=>{const s=state();f(s);store.set("etat-"+id,s);render()};
 const imgs=a=>a.map(s=>`<img src="${s}" alt="page du livret">`).join("");
 const lock=()=>`<div class="card"><h2>Top secret</h2><p>À ouvrir seulement quand Maxwell lance l'enquête. Il vous donnera le mot.</p>
@@ -55,7 +62,7 @@ function views(){const s=state();
    (B.preuves.length?`<div class="card"><h2>Votre preuve</h2></div>`+imgs(B.preuves):""):lock())}
  if(tab==="arg"){const n=bills(s);return `<div class="card"><h2>Ma fortune</h2><div class="money">${25*n[25]+50*n[50]} $</div></div>`+[25,50].map(v=>`<div class="card bill"><div class="val">${v} $</div><p>× ${n[v]}</p><div class="row"><button class="alt" data-give="${v}" ${n[v]?"":"disabled"}>Je donne 1</button><button data-get="${v}">Je reçois 1</button></div></div>`).join("")}
  if(tab==="pow"){const h=hand(s);
-  if(draw)return `<div class="card"><h2>Pioche face cachée</h2><p>Passez le téléphone à la personne qui pioche.</p></div><div class="backs">${draw.map(i=>`<button class="back" data-draw="${i}">?</button>`).join("")}</div><div class="row"><button class="alt" id="nodraw">Annuler</button></div>`;
+  if(draw)return `<div class="card"><h2>Pioche face cachée</h2><p>Passez le téléphone à la personne qui pioche.</p></div><div class="backs">${draw.map((i,k)=>`<button class="back" data-draw="${k}">?</button>`).join("")}</div><div class="row"><button class="alt" id="nodraw">Terminer la pioche</button></div>`;
   return (msg?`<div class="card"><b>${esc(msg)}</b></div>`:"")+RES.cartes.map((t,i)=>{const n=h.n[i],u=h.u[i];if(!n&&!u)return"";return `<div class="card pow ${n?"":"used"}"><p>${esc(t)}</p><small>Disponible : ${n}${u?" · utilisée : "+u:""}</small><div class="row">${n?`<button data-use="${i}">Utiliser</button>`:""}${u?`<button class="alt" data-undo="${i}">Annuler l'utilisation</button>`:""}</div></div>`}).join("")+
   `<div class="card"><h2>Échanges</h2><button style="width:100%" id="draw">On me pioche une carte</button><p>Vous avez reçu une carte ? Ajoutez-la :</p><select id="add"><option value="">Choisir la carte reçue…</option>${RES.cartes.map((t,i)=>`<option value="${i}">${esc(t)}</option>`).join("")}</select></div>`}
  const d=A.mj;return `<div class="card"><h2>Maître du jeu</h2><p>Mot à annoncer au lancement de l'enquête : <b>${esc(d.mot)}</b></p><p><a href="https://youtu.be/SaUFR_cox-Y" target="_blank">Audio introduction</a><br><a href="https://youtu.be/ulva4zjv-0w" target="_blank">Audio investigation</a></p></div>
@@ -77,10 +84,11 @@ document.addEventListener("click",async e=>{const t=e.target,d=t.dataset;
  if(b.undo!==undefined){msg="";cards(h=>{h.u[b.undo]--;h.n[b.undo]++})}
  if(t.id==="draw"){const l=hand(state()).n.flatMap((n,i)=>Array(n).fill(i));if(!l.length){msg="Vous n'avez plus de carte à piocher.";render()}else{draw=l.map(i=>[Math.random(),i]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);msg="";render()}}
  if(t.id==="nodraw"){draw=null;render()}
- if(b.draw!==undefined){const i=+b.draw;draw=null;msg="Carte piochée (retirée de ce téléphone, à ajouter sur le vôtre) : "+RES.cartes[i];cards(h=>h.n[i]--);scrollTo(0,0)}
+ if(b.draw!==undefined){const k=+b.draw,i=draw[k];draw.splice(k,1);cards(h=>h.n[i]--);
+  popup("Carte piochée",RES.cartes[i],"Ajoutez cette carte sur le téléphone de la personne qui vous l’a prise.",[["J’ai bien lu et ajouté la carte : OK"]])}
  if(t.id==="out"){store.del("code");store.del("mot-"+id);A=B=null;tab="moi";render()}
  if(t.id==="ok2"){$("#err").textContent="Vérification…";if(await unlock($("#mot").value.trim().toUpperCase()))render();else $("#err").textContent="Ce mot ne fonctionne pas."}});
-document.addEventListener("change",e=>{if(e.target.id==="add"&&e.target.value!==""){const i=+e.target.value;msg="Carte ajoutée.";cards(h=>h.n[i]++);scrollTo(0,0)}
+document.addEventListener("change",e=>{if(e.target.id==="add"&&e.target.value!==""){const i=+e.target.value;e.target.value="";popup("Carte reçue",RES.cartes[i],"Ajouter cette carte à votre main ?",[["Annuler",null,"alt"],["Ajouter",()=>{msg="Carte ajoutée.";cards(h=>h.n[i]++);scrollTo(0,0)}]])}
 const o=e.target.dataset.o;if(o!==undefined)save(s=>s.obj[o]=e.target.checked)});
 (async()=>{try{[INDEX,RES]=await Promise.all(["data/index.json","ressources.json"].map(u=>fetch(u,{cache:"no-cache"}).then(r=>r.json())));
  const c=store.get("code");if(c)await login(c);render()}catch{$("#app").innerHTML='<div class="card">Chargement impossible. Vérifiez le réseau puis rechargez la page.</div>'}})();
