@@ -1,0 +1,71 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>Meurtre à Minuit</title>
+<link href="https://fonts.googleapis.com/css2?family=Cookie&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#2b1710;color:#2a1d17;font:16px/1.45 Georgia,serif}
+main{max-width:620px;margin:auto;padding:12px 12px 90px}
+h1,h2{font-family:Cookie,cursive;font-weight:400;color:#a31515;margin:.2em 0;text-align:center}h1{font-size:2.4rem}h2{font-size:1.8rem}
+.card{background:#f6f3ee;border-radius:10px;padding:14px;margin:10px 0;box-shadow:0 3px 10px #0006}
+img{width:100%;display:block;border-radius:8px;margin:10px 0;background:#fff;cursor:zoom-in}
+input,button{font:inherit;padding:11px;border-radius:8px;border:1px solid #8a6a55}input{width:100%;text-align:center;text-transform:uppercase;margin:8px 0}
+button{background:#a31515;color:#fff;border:0;cursor:pointer}button.alt{background:#6d5444}
+.obj{display:flex;gap:12px;cursor:pointer}.obj input{width:24px;height:24px;flex:none;margin:2px 0}
+.obj.done{opacity:.55}.pts{color:#a31515;font-weight:bold;white-space:nowrap}
+.res.used{filter:grayscale(1);opacity:.45}.money{font-size:2.4rem;text-align:center}.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#1a0d08}
+nav button{flex:1;border-radius:0;background:none;color:#d8c3ae;padding:16px 2px;font-size:.9rem}nav button.on{background:#a31515;color:#fff}
+#zoom{position:fixed;inset:0;background:#000e;overflow:auto;display:none;z-index:9}#zoom img{width:240%;max-width:1600px;margin:0;border-radius:0;cursor:zoom-out}
+p.err{color:#a31515;text-align:center;min-height:1.4em}
+</style></head><body><main id="app"></main><nav id="nav" hidden></nav><div id="zoom"><img alt=""></div>
+<script>
+const $=s=>document.querySelector(s),enc=new TextEncoder,dec=new TextDecoder;
+const hex=h=>Uint8Array.from(h.match(/../g),x=>parseInt(x,16));
+let INDEX,RES,A,B,id,code,tab="moi";
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+async function key(s){const k=await crypto.subtle.importKey("raw",enc.encode(s),"PBKDF2",false,["deriveKey"]);
+ return crypto.subtle.deriveKey({name:"PBKDF2",salt:hex(INDEX.salt),iterations:150000,hash:"SHA-256"},k,{name:"AES-GCM",length:256},false,["decrypt"])}
+const open_=async(k,b)=>dec.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},k,b.slice(12)));
+async function file(n,k){const r=await fetch("data/"+n+".bin",{cache:"no-cache"});if(!r.ok)throw Error("net");return JSON.parse(await open_(k,new Uint8Array(await r.arrayBuffer())))}
+async function login(c){const k=await key(c);for(const e of INDEX.index){let n;try{n=await open_(k,hex(e))}catch{continue}
+ A=await file("a"+n,k);id=n;code=c;store.set("code",c);const w=store.get("mot-"+id);if(w)await unlock(w);return true}return false}
+async function unlock(w){try{B=await file("b"+id,await key(code+"|"+w));store.set("mot-"+id,w);return true}catch{return false}}
+const state=()=>store.get("etat-"+id,{obj:{},used:{},argent:null});
+const save=f=>{const s=state();f(s);store.set("etat-"+id,s);render()};
+const imgs=a=>a.map(s=>`<img src="${s}" alt="page du livret">`).join("");
+const lock=()=>`<div class="card"><h2>Top secret</h2><p>À ouvrir seulement quand Maxwell lance l'enquête. Il vous donnera le mot.</p>
+<input id="mot" placeholder="MOT"><button id="ok2" style="width:100%">Déverrouiller</button><p class="err" id="err"></p></div>`;
+function views(){const s=state();
+ if(tab==="moi")return `<h1>${esc(A.nom)}</h1><p style="text-align:center;color:#d8c3ae">${esc(A.role)}<br><small>Touchez une image pour l'agrandir</small></p>${imgs(A.fiche)}
+ <div class="row"><button class="alt" id="out">Se déconnecter</button></div>`;
+ if(tab==="obj"){const pts=A.avant.reduce((t,o,i)=>t+(s.obj[i]?o.p:0),0),max=A.avant.reduce((t,o)=>t+o.p,0);
+  return `<div class="card"><h2>Avant le meurtre</h2><p style="text-align:center">Points obtenus : <b>${pts} / ${max}</b></p></div>`+
+  A.avant.map((o,i)=>`<label class="card obj ${s.obj[i]?"done":""}"><input type="checkbox" data-o="${i}" ${s.obj[i]?"checked":""}><span>${esc(o.t)} <span class="pts">(${o.p} pt${o.p>1?"s":""})</span></span></label>`).join("")+
+  `<details class="card"><summary>Voir la page d'origine</summary><img src="${A.orig}" alt=""></details>`+
+  (B?`<div class="card"><h2>Après le meurtre</h2></div>`+B.apres.map(t=>`<div class="card">${esc(t)}</div>`).join("")+`<img src="${B.orig}" alt="">`+
+   (B.preuves.length?`<div class="card"><h2>Votre preuve</h2></div>`+imgs(B.preuves):""):lock())}
+ if(tab==="res"){const m=s.argent??RES.argentDepart;
+  return `<div class="card"><h2>Argent</h2><div class="money">${m} $</div><div class="row">${[-25,-5,-1,1,5,25].map(d=>`<button class="${d<0?"alt":""}" data-m="${d}">${d>0?"+":""}${d}</button>`).join("")}</div></div>`+
+  (RES.cartes.length?RES.cartes.map((c,i)=>`<div class="card res ${s.used[i]?"used":""}"><h2>${esc(c.nom)}</h2>${c.image?`<img src="${esc(c.image)}" alt="">`:""}<p>${esc(c.texte||"")}</p>
+  <div class="row"><button data-c="${i}" class="${s.used[i]?"alt":""}">${s.used[i]?"Utilisée · annuler":"Utiliser"}</button></div></div>`).join(""):`<div class="card">Les cartes arrivent bientôt.</div>`)}
+ const d=A.mj;return `<div class="card"><h2>Maître du jeu</h2><p>Mot à annoncer au lancement de l'enquête : <b>${esc(d.mot)}</b></p><p><a href="https://youtu.be/SaUFR_cox-Y" target="_blank">Audio introduction</a><br><a href="https://youtu.be/ulva4zjv-0w" target="_blank">Audio investigation</a></p></div>
+ <div class="card"><h2>1. Introduction</h2><img src="${d.images[0]}" alt=""></div><div class="card"><h2>2. Investigation</h2><img src="${d.images[1]}" alt=""><img src="${d.preuveA}" alt="Preuve A"></div>
+ ${B?`<div class="card"><h2>3. Résumé des preuves</h2><img src="${B.discours}" alt=""><p>La solution est à lire dans le PDF du kit.</p></div>`:""}`}
+function render(){const n=$("#nav");
+ if(!A){n.hidden=true;$("#app").innerHTML=`<h1 style="color:#f0d9b5;margin-top:18vh">Meurtre à Minuit</h1><form class="card" id="f"><p style="text-align:center">Votre code secret</p><input id="code" autocomplete="off" autocapitalize="characters" maxlength="6" required><button style="width:100%">Entrer</button><p class="err" id="err"></p></form>`;
+  $("#f").onsubmit=async e=>{e.preventDefault();$("#err").textContent="Vérification…";try{if(await login($("#code").value.trim().toUpperCase()))render();else $("#err").textContent="Code inconnu."}catch{$("#err").textContent="Problème de réseau, réessayez."}};return}
+ const t=[["moi","Moi"],["obj","Objectifs"],["res","Ressources"]];if(A.mj)t.push(["mj","MJ"]);
+ n.hidden=false;n.innerHTML=t.map(([k,l])=>`<button data-t="${k}" class="${k===tab?"on":""}">${l}</button>`).join("");$("#app").innerHTML=views()}
+document.addEventListener("click",async e=>{const t=e.target,d=t.dataset;
+ if(t.closest("#zoom")){$("#zoom").style.display="none";return}
+ if(t.tagName==="IMG"){$("#zoom img").src=t.src;$("#zoom").style.display="block";$("#zoom").scrollTo(0,0);return}
+ if(d.t){tab=d.t;render();scrollTo(0,0)}
+ if(d.m)save(s=>s.argent=(s.argent??RES.argentDepart)+ +d.m);
+ if(d.c!==undefined)save(s=>s.used[d.c]=!s.used[d.c]);
+ if(t.id==="out"){store.del("code");store.del("mot-"+id);A=B=null;tab="moi";render()}
+ if(t.id==="ok2"){$("#err").textContent="Vérification…";if(await unlock($("#mot").value.trim().toUpperCase()))render();else $("#err").textContent="Ce mot ne fonctionne pas."}});
+document.addEventListener("change",e=>{const o=e.target.dataset.o;if(o!==undefined)save(s=>s.obj[o]=e.target.checked)});
+(async()=>{try{[INDEX,RES]=await Promise.all(["data/index.json","ressources.json"].map(u=>fetch(u,{cache:"no-cache"}).then(r=>r.json())));
+ const c=store.get("code");if(c)await login(c);render()}catch{$("#app").innerHTML='<div class="card">Chargement impossible. Vérifiez le réseau puis rechargez la page.</div>'}})();
+</script></body></html>
